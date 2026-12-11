@@ -46,6 +46,25 @@ if [ ! -f $MODEL_ROOT/checkpoints/realvisxl_v40.safetensors ]; then
   curl -sL -o $MODEL_ROOT/checkpoints/realvisxl_v40.safetensors "https://huggingface.co/SG161222/RealVisXL_V4.0/resolve/main/RealVisXL_V4.0.safetensors" || true
 fi
 
+# ── CyberRealistic Pony v18 (성행위 묘사 강화 실사 머지, Pony 베이스) — 2026-12-11 추가 ──
+# 출처: Civitai model 443821 v18.0 (CyberRealistic Pony), fp16 6.46GB
+# 용도: 성행위/체위/자세 어휘가 가장 광범위 — 삽입·체위 표현을 RealVisXL보다 풍부하게.
+#       pguy·segg_gesture LoRA와 Pony/SDXL 호환 → woman_1 face LoRA(SDXL 계열)도 Pony 베이스에 동작
+# ★ 크기 검증: 6.46GB. 1GB 미만(불량)이면 재다운로드. CIVITAI_TOKEN 필요.
+CYBERPONY_SIZE=$(stat -c%s $MODEL_ROOT/checkpoints/cyberrealistic_pony_v18.safetensors 2>/dev/null || echo 0)
+if [ ! -f $MODEL_ROOT/checkpoints/cyberrealistic_pony_v18.safetensors ] || [ "$CYBERPONY_SIZE" -lt 1000000000 ]; then
+  if [ -n "$CIVITAI_TOKEN" ]; then
+    echo "[startup] CyberRealistic Pony v18 다운로드: 기존 크기=${CYBERPONY_SIZE} bytes (6.46GB 필요) — Civitai에서 재다운로드..."
+    rm -f $MODEL_ROOT/checkpoints/cyberrealistic_pony_v18.safetensors
+    curl -sL --retry 3 --retry-all-errors -H "Authorization: Bearer $CIVITAI_TOKEN" \
+          -o $MODEL_ROOT/checkpoints/cyberrealistic_pony_v18.safetensors \
+          "https://civitai.com/api/download/models/2884631?fileId=2764472" || true
+    echo "[startup] CyberRealistic Pony 결과: $(ls -la $MODEL_ROOT/checkpoints/cyberrealistic_pony_v18.safetensors 2>/dev/null | awk '{print $5}') bytes"
+  else
+    echo "[startup] CIVITAI_TOKEN 없음 — CyberRealistic Pony 스킵"
+  fi
+fi
+
 # ── CreaLISM (NSFW 전용 SDXL) — 남성기·삽입 표현용 (2026-08-31 추가) ──
 # 출처: Civitai model 1836368 (Terra Mirabilis PhotoRealistic NSFW SDXL), v2.0
 # Civitai 토큰은 엔드포인트 env(CIVITAI_TOKEN)로 주입됨
