@@ -9,7 +9,8 @@ RUN apt-get update -y && apt-get install -y git curl wget unzip ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 # Python deps (cryptography 데비안 설치본 충돌 방지 — --ignore-installed)
-RUN pip install --no-cache-dir --ignore-installed runpod fastapi uvicorn
+# runpod==2.5.0 이상 고정: 2.5.0부터 빈 input 허용(Job has missing field(s) 오류 완화)
+RUN pip install --no-cache-dir --ignore-installed 'runpod>=2.5.0' fastapi uvicorn
 
 # ComfyUI
 WORKDIR /
