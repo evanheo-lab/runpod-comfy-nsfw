@@ -278,6 +278,15 @@ def wf_reface(input_name, source_name):
         "14": {"class_type": "SaveImage", "inputs": {"filename_prefix": "out", "images": ["13", 0]}},
     }
 
+def wf_upscale(input_name):
+    """Real-ESRGAN x2 업스케일 — 얼굴/피부 디테일 보존 (2026-12-14 추가)"""
+    return {
+        "5c": {"class_type": "LoadImage", "inputs": {"image": input_name}},
+        "up1": {"class_type": "UpscaleModelLoader", "inputs": {"model_name": "RealESRGAN_x2plus.pth"}},
+        "up2": {"class_type": "ImageUpscaleWithModel", "inputs": {"upscale_model": ["up1", 0], "image": ["5c", 0]}},
+        "14": {"class_type": "SaveImage", "inputs": {"filename_prefix": "out", "images": ["up2", 0]}},
+    }
+
 def wf_openpose(prompt_info, input_name, pose_name, seed):
     pos, neg = prompt_info["positive"], prompt_info["negative"]
     ckpt = prompt_info.get("settings", {}).get("model", MODEL_REALVISXL)
@@ -304,6 +313,25 @@ def handler(job):
     image_b64 = inp.get("image_b64", "")
     prompt_info = inp.get("prompt", {})
     mode = inp.get("mode", "img2img")
+    if mode == "upscale":
+        if not image_b64:
+            return {"error": "image_b64 required"}
+        tmp = "/tmp/in.png"
+        with open(tmp, "wb") as f:
+            f.write(base64.b64decode(image_b64))
+        input_name = upload(tmp)
+        wf = wf_upscale(input_name)
+        pid = submit(wf)
+        files = wait(pid)
+        if not files:
+            return {"error": "upscale no output", "prompt_id": pid}
+        img_bytes = download(files[0])
+        return {
+            "image_b64": base64.b64encode(img_bytes).decode(),
+            "image_bytes": len(img_bytes),
+            "filename": files[0],
+            "mode": mode,
+        }
     if not image_b64:
         return {"error": "image_b64 required"}
     # Illustrious-XL 요청이면 파일 무결성 보증 (손상 시 재다운로드)

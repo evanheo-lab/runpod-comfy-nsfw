@@ -12,9 +12,9 @@ echo "[startup] 모델 준비 시작 $(date)"
 MODEL_ROOT="/ComfyUI/models"
 if [ -d /runpod-volume ]; then
   VOL_MODELS="/runpod-volume/models"
-  mkdir -p "$VOL_MODELS/checkpoints" "$VOL_MODELS/controlnet" "$VOL_MODELS/clip_vision" "$VOL_MODELS/ipadapter" "$VOL_MODELS/loras" "$VOL_MODELS/insightface" "$VOL_MODELS/facerestore_models"
+  mkdir -p "$VOL_MODELS/checkpoints" "$VOL_MODELS/controlnet" "$VOL_MODELS/clip_vision" "$VOL_MODELS/ipadapter" "$VOL_MODELS/loras" "$VOL_MODELS/insightface" "$VOL_MODELS/facerestore_models" "$VOL_MODELS/upscale_models"
   # 심볼릭 링크: ComfyUI 경로 → 볼륨
-  for sub in checkpoints controlnet clip_vision ipadapter loras insightface facerestore_models; do
+  for sub in checkpoints controlnet clip_vision ipadapter loras insightface facerestore_models upscale_models; do
     if [ ! -L "$MODEL_ROOT/$sub" ] && [ -d "$MODEL_ROOT/$sub" ]; then
       rm -rf "$MODEL_ROOT/$sub"
     fi
@@ -92,7 +92,15 @@ fi
 #   해결: handler.py가 첫 요청 시 헤더까지 검증해 손상 파일을 temp로 새로 받아 교체.
 #         (워커는 항상 빠르게 ready → 부팅 타임아웃 원천 차단)
 
-# ControlNet OpenPose (SD15)
+# ── Real-ESRGAN x2 업스케일러 (모공/피부 디테일 보존) — 2026-12-14 추가 ──
+# 출처: Real-ESRGAN 공식 GitHub 릴리즈 (33MB)
+if [ ! -f $MODEL_ROOT/upscale_models/RealESRGAN_x2plus.pth ]; then
+  echo "[startup] RealESRGAN x2plus 다운로드..."
+  curl -sL -o $MODEL_ROOT/upscale_models/RealESRGAN_x2plus.pth "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x2plus.pth" || true
+  echo "[startup] RealESRGAN x2plus 결과: $(ls -la $MODEL_ROOT/upscale_models/RealESRGAN_x2plus.pth 2>/dev/null | awk '{print $5}') bytes"
+fi
+
+# ── ControlNet OpenPose (SD15)
 if [ ! -f $MODEL_ROOT/controlnet/control_v11p_sd15_openpose.pth ]; then
   echo "[startup] ControlNet OpenPose 다운로드..."
   curl -sL -o $MODEL_ROOT/controlnet/control_v11p_sd15_openpose.pth "https://huggingface.co/lllyasviel/ControlNet-v1-1/resolve/main/control_v11p_sd15_openpose.pth" || true
