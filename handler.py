@@ -329,7 +329,7 @@ def wf_ltx_video(prompt_info, input_name, seed, frame_count=25, fps=24, width=76
         "69": {"class_type": "LTXVConditioning", "inputs": {"positive": ["77", 0], "negative": ["77", 1], "frame_rate": fps}},
         "71": {"class_type": "LTXVScheduler", "inputs": {"scheduler": "sgm_uniform", "steps": 30, "max_shift": 2.05, "base_shift": 0.95, "stretch": True, "terminal": 0.1, "height": height, "width": width, "latent": ["77", 2]}},
         "73": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
-        "72": {"class_type": "SamplerCustom", "inputs": {"noise_seed": seed, "cfg": 1.0, "model": ["44", 0], "positive": ["69", 0], "negative": ["69", 1], "sampler": ["73", 0], "sigmas": ["71", 0], "latent_image": ["77", 2]}},
+        "72": {"class_type": "SamplerCustom", "inputs": {"add_noise": True, "noise_seed": seed, "cfg": 1.0, "model": ["44", 0], "positive": ["69", 0], "negative": ["69", 1], "sampler": ["73", 0], "sigmas": ["71", 0], "latent_image": ["77", 2]}},
         "8": {"class_type": "VAEDecode", "inputs": {"samples": ["72", 0], "vae": ["44", 2]}},
         "80": {"class_type": "CreateVideo", "inputs": {"images": ["8", 0], "audio": None, "fps": fps}},
         "81": {"class_type": "SaveVideo", "inputs": {"video": ["80", 0], "filename_prefix": "ltx"}},
