@@ -12,9 +12,9 @@ echo "[startup] 모델 준비 시작 $(date)"
 MODEL_ROOT="/ComfyUI/models"
 if [ -d /runpod-volume ]; then
   VOL_MODELS="/runpod-volume/models"
-  mkdir -p "$VOL_MODELS/checkpoints" "$VOL_MODELS/controlnet" "$VOL_MODELS/clip_vision" "$VOL_MODELS/ipadapter" "$VOL_MODELS/loras" "$VOL_MODELS/insightface" "$VOL_MODELS/facerestore_models" "$VOL_MODELS/upscale_models"
+  mkdir -p "$VOL_MODELS/checkpoints" "$VOL_MODELS/controlnet" "$VOL_MODELS/clip_vision" "$VOL_MODELS/ipadapter" "$VOL_MODELS/loras" "$VOL_MODELS/insightface" "$VOL_MODELS/facerestore_models" "$VOL_MODELS/upscale_models" "$VOL_MODELS/clip" "$VOL_MODELS/text_encoders"
   # 심볼릭 링크: ComfyUI 경로 → 볼륨
-  for sub in checkpoints controlnet clip_vision ipadapter loras insightface facerestore_models upscale_models; do
+  for sub in checkpoints controlnet clip_vision ipadapter loras insightface facerestore_models upscale_models clip text_encoders; do
     if [ ! -L "$MODEL_ROOT/$sub" ] && [ -d "$MODEL_ROOT/$sub" ]; then
       rm -rf "$MODEL_ROOT/$sub"
     fi
@@ -93,10 +93,17 @@ fi
 #         (워커는 항상 빠르게 ready → 부팅 타임아웃 원천 차단)
 
 # ── Real-ESRGAN x2 업스케일러 (모공/피부 디테일 보존) — 2026-12-14 추가 ──
-# 출처: Real-ESRGAN 공식 GitHub 릴리즈 (33MB)
+# 출처: GitHub 정식 릴리즈 v0.1.0은 404 (asset 제거). HF 미러 동일 sha256(49fafd45...) 67MB
+#       다운로드 실패 시 멀티 소스 폴백 (첫 시도만 수행, 이후 재기동 시 `|| true` 안전)
 if [ ! -f $MODEL_ROOT/upscale_models/RealESRGAN_x2plus.pth ]; then
-  echo "[startup] RealESRGAN x2plus 다운로드..."
-  curl -sL -o $MODEL_ROOT/upscale_models/RealESRGAN_x2plus.pth "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x2plus.pth" || true
+  echo "[startup] RealESRGAN x2plus 다운로드 (HF 미러)..."
+  curl -sL --retry 3 -o $MODEL_ROOT/upscale_models/RealESRGAN_x2plus.pth \
+    "https://huggingface.co/nateraw/real-esrgan/resolve/main/RealESRGAN_x2plus.pth" || true
+  if [ ! -s $MODEL_ROOT/upscale_models/RealESRGAN_x2plus.pth ]; then
+    echo "[startup] 1차 실패 — LS110824 미러 재시도"
+    curl -sL --retry 3 -o $MODEL_ROOT/upscale_models/RealESRGAN_x2plus.pth \
+      "https://huggingface.co/LS110824/upscale/resolve/main/RealESRGAN_x2plus.pth" || true
+  fi
   echo "[startup] RealESRGAN x2plus 결과: $(ls -la $MODEL_ROOT/upscale_models/RealESRGAN_x2plus.pth 2>/dev/null | awk '{print $5}') bytes"
 fi
 
