@@ -309,7 +309,7 @@ def wf_openpose(prompt_info, input_name, pose_name, seed):
         "12": {"class_type": "SaveImage", "inputs": {"filename_prefix": "out", "images": ["11", 0]}},
     }
 
-def wf_ltx_video(prompt_info, input_name, seed, frame_count=25, fps=24, width=768, height=1280):
+def wf_ltx_video(prompt_info, input_name, seed, frame_count=25, fps=24, width=768, height=1280, strength=0.35):
     """LTX-Video 0.9.5 이미지→비디오 (i2v) 워크플로 — 시작 프레임 이미지 + 긴 디스크립션 프롬프트.
     ComfyUI 0.3.65+ 네이티브 노드 사용. (2026-12-21 PoC)
     """
@@ -322,7 +322,7 @@ def wf_ltx_video(prompt_info, input_name, seed, frame_count=25, fps=24, width=76
         "7": {"class_type": "CLIPTextEncode", "inputs": {"text": neg, "clip": ["38", 0]}},
         "6": {"class_type": "CLIPTextEncode", "inputs": {"text": pos, "clip": ["38", 0]}},
         "44": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
-        "77": {"class_type": "LTXVImgToVideo", "inputs": {"positive": ["6", 0], "negative": ["7", 0], "vae": ["44", 2], "image": ["78", 0], "width": width, "height": height, "length": frame_count, "batch_size": 1, "strength": 0.6}},
+        "77": {"class_type": "LTXVImgToVideo", "inputs": {"positive": ["6", 0], "negative": ["7", 0], "vae": ["44", 2], "image": ["78", 0], "width": width, "height": height, "length": frame_count, "batch_size": 1, "strength": strength}},
         "69": {"class_type": "LTXVConditioning", "inputs": {"positive": ["77", 0], "negative": ["77", 1], "frame_rate": fps}},
         "71": {"class_type": "LTXVScheduler", "inputs": {"scheduler": "sgm_uniform", "steps": 30, "max_shift": 2.05, "base_shift": 0.95, "stretch": True, "terminal": 0.1, "height": height, "width": width, "latent": ["77", 2]}},
         "73": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
@@ -397,7 +397,8 @@ def handler(job):
                           frame_count=inp.get("frame_count", 25),
                           fps=inp.get("fps", 24),
                           width=inp.get("width", 768),
-                          height=inp.get("height", 1280))
+                          height=inp.get("height", 1280),
+                          strength=inp.get("strength", 0.35))
     else:
         denoise = inp.get("denoise", 0.88 if prompt_info.get("level", 4) >= 4 else 0.6)
         wf = wf_single(prompt_info, input_name, seed, denoise, inp.get("similarity", {}))
