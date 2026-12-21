@@ -42,20 +42,17 @@ def wait(pid, timeout=600):
             if pid in hist and hist[pid].get("outputs"):
                 files = []
                 for node, out in hist[pid]["outputs"].items():
-                    for img in out.get("images", []):
-                        files.append(img["filename"])
-                    for vid in out.get("videos", []):
-                        files.append(vid["filename"])
-                    for gif in out.get("gifs", []):
-                        files.append(gif["filename"])
+                    for key in ("images", "videos", "gifs"):
+                        for f in out.get(key, []):
+                            files.append({"filename": f.get("filename", ""), "subfolder": f.get("subfolder", "")})
                 return files
         except Exception:
             pass
         time.sleep(3)
     return []
 
-def download(fname):
-    req = urllib.request.Request(f"{COMFY_URL}/view?filename={fname}&subfolder=&type=output")
+def download(fname, subfolder=""):
+    req = urllib.request.Request(f"{COMFY_URL}/view?filename={fname}&subfolder={subfolder}&type=output")
     with urllib.request.urlopen(req, timeout=120) as r:
         return r.read()
 
@@ -354,11 +351,11 @@ def handler(job):
         files = wait(pid)
         if not files:
             return {"error": "upscale no output", "prompt_id": pid}
-        img_bytes = download(files[0])
+        img_bytes = download(files[0]["filename"], files[0]["subfolder"])
         return {
             "image_b64": base64.b64encode(img_bytes).decode(),
             "image_bytes": len(img_bytes),
-            "filename": files[0],
+            "filename": files[0]["filename"],
             "mode": mode,
         }
     if not image_b64:
@@ -416,11 +413,11 @@ def handler(job):
         except Exception:
             pass
         return {"error": "no output", "prompt_id": pid, "comfy_tail": reason[-2000:]}
-    img_bytes = download(files[0])
+    img_bytes = download(files[0]["filename"], files[0]["subfolder"])
     return {
         "image_b64": base64.b64encode(img_bytes).decode(),
         "image_bytes": len(img_bytes),
-        "filename": files[0],
+        "filename": files[0]["filename"],
         "mode": mode,
     }
 
