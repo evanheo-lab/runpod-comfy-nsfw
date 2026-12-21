@@ -44,6 +44,10 @@ def wait(pid, timeout=600):
                 for node, out in hist[pid]["outputs"].items():
                     for img in out.get("images", []):
                         files.append(img["filename"])
+                    for vid in out.get("videos", []):
+                        files.append(vid["filename"])
+                    for gif in out.get("gifs", []):
+                        files.append(gif["filename"])
                 return files
         except Exception:
             pass
@@ -308,6 +312,29 @@ def wf_openpose(prompt_info, input_name, pose_name, seed):
         "12": {"class_type": "SaveImage", "inputs": {"filename_prefix": "out", "images": ["11", 0]}},
     }
 
+def wf_ltx_video(prompt_info, input_name, seed, frame_count=25, fps=24, width=768, height=1280):
+    """LTX-Video 0.9.5 이미지→비디오 (i2v) 워크플로 — 시작 프레임 이미지 + 긴 디스크립션 프롬프트.
+    ComfyUI 0.3.65+ 네이티브 노드 사용. (2026-12-21 PoC)
+    """
+    ckpt = "ltx-video-2b-v0.9.5.safetensors"
+    te = "t5xxl_fp8_e4m3fn_scaled.safetensors"
+    pos = prompt_info.get("positive", "")
+    neg = prompt_info.get("negative", "low quality, worst quality, deformed, distorted, disfigured, motion smear, motion artifacts, fused fingers, bad anatomy, weird hand, ugly")
+    wf = {
+        "38": {"class_type": "CLIPLoader", "inputs": {"clip_name": te, "type": "ltxv", "device": "default"}},
+        "7": {"class_type": "CLIPTextEncode", "inputs": {"text": neg, "clip": ["38", 0]}},
+        "6": {"class_type": "CLIPTextEncode", "inputs": {"text": pos, "clip": ["38", 0]}},
+        "44": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": ckpt}},
+        "77": {"class_type": "LTXVConditioning", "inputs": {"positive": ["6", 0], "negative": ["7", 0], "vae": ["44", 2], "image": ["78", 0], "frame_rate": fps, "start_image_latent": True, "end_image_latent": False}},
+        "71": {"class_type": "LTXVScheduler", "inputs": {"scheduler": "sgm_uniform", "steps": 30, "max_shift": 2.05, "base_shift": 0.95, "stretch": True, "height": height, "width": width, "latent": ["77", 2]}},
+        "73": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+        "72": {"class_type": "SamplerCustom", "inputs": {"noise_seed": seed, "cfg": 1.0, "model": ["44", 0], "positive": ["77", 0], "negative": ["77", 1], "sampler": ["73", 0], "sigmas": ["71", 0], "latent_image": ["77", 2]}},
+        "8": {"class_type": "VAEDecode", "inputs": {"samples": ["72", 0], "vae": ["44", 2]}},
+        "81": {"class_type": "SaveVideo", "inputs": {"filename_prefix": "ltx", "images": ["8", 0]}},
+        "78": {"class_type": "LoadImage", "inputs": {"image": input_name}},
+    }
+    return wf
+
 def handler(job):
     inp = job.get("input", {})
     image_b64 = inp.get("image_b64", "")
@@ -366,6 +393,11 @@ def handler(job):
     elif mode == "faceid":
         sim = inp.get("similarity", {})
         wf = wf_3stage(prompt_info, input_name, seed, sim)
+    elif mode == "video":
+        wf = wf_ltx_video(prompt_info, input_name, seed,
+                          fps=inp.get("fps", 24),
+                          width=inp.get("width", 768),
+                          height=inp.get("height", 1280))
     else:
         denoise = inp.get("denoise", 0.88 if prompt_info.get("level", 4) >= 4 else 0.6)
         wf = wf_single(prompt_info, input_name, seed, denoise, inp.get("similarity", {}))
