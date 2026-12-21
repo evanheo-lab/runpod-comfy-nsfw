@@ -394,6 +394,7 @@ def handler(job):
         wf = wf_3stage(prompt_info, input_name, seed, sim)
     elif mode == "video":
         wf = wf_ltx_video(prompt_info, input_name, seed,
+                          frame_count=inp.get("frame_count", 25),
                           fps=inp.get("fps", 24),
                           width=inp.get("width", 768),
                           height=inp.get("height", 1280))
