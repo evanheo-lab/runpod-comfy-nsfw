@@ -229,13 +229,14 @@ def wf_3stage(prompt_info, input_name, seed, sim=None):
         "5e": {"class_type": "VAEEncode", "inputs": {"pixels": ["11a", 0], "vae": ["2", 2]}},
         "10b": {"class_type": "KSampler", "inputs": {"seed": seed + 1, "steps": steps, "cfg": 8.0, "sampler_name": "dpmpp_2m", "scheduler": "normal", "denoise": dn2, "model": ["2", 0], "positive": ["7b", 0], "negative": ["8b", 0], "latent_image": ["5e", 0]}},
         "11b": {"class_type": "VAEDecode", "inputs": {"samples": ["10b", 0], "vae": ["2", 2]}},
+        # ★ ReActor FaceSwap — 노드 14(SaveImage)의 입력이 ["13",0] 그대로 faceid 경로를 이룬다
+        "13": {"class_type": "ReActorFaceSwap", "inputs": {"enabled": True, "input_image": ["11b", 0], "source_image": ["5", 0], "swap_model": "inswapper_128.onnx", "facedetection": "retinaface_resnet50", "face_restore_model": "GFPGANv1.4.pth", "visibility": rs_vis, "console_log_level": 1, "input_faces_index": "0", "source_faces_index": "0", "detect_gender_input": "no", "detect_gender_source": "no", "codeformer_weight": 0.5, "face_restore_visibility": 1.0}},
+        "14": {"class_type": "SaveImage", "inputs": {"filename_prefix": "out", "images": ["13", 0]}},
     }
-    if rs_on:
-        wf["13"] = {"class_type": "ReActorFaceSwap", "inputs": {"enabled": True, "input_image": ["11b", 0], "source_image": ["5", 0], "swap_model": "inswapper_128.onnx", "facedetection": "retinaface_resnet50", "face_restore_model": "GFPGANv1.4.pth", "visibility": rs_vis, "console_log_level": 1, "input_faces_index": "0", "source_faces_index": "0", "detect_gender_input": "no", "detect_gender_source": "no", "codeformer_weight": 0.5, "face_restore_visibility": 1.0}},
-        wf["14"] = {"class_type": "SaveImage", "inputs": {"filename_prefix": "out", "images": ["13", 0]}}
-    else:
-        # ReActor 완전 off (noface 계열): 2단계 결과 그대로 저장 — 얼굴 고정 경로 없음 (2026-12-22)
-        wf["14"] = {"class_type": "SaveImage", "inputs": {"filename_prefix": "out", "images": ["11b", 0]}}
+    # ReActor 완전 off (noface 계열): ReActor 노드 제거 + 저장 노드를 2단계 결과로 재배선 (2026-12-22)
+    if not rs_on:
+        del wf["13"]
+        wf["14"]["inputs"]["images"] = ["11b", 0]
     # ★ 캐릭터 LoRA (선택) — 0보다 크면 pguy/segg 체인 뒤에 삽입, 후속 노드 참조 재배선
     if lora_char > 0:
         wf["1l3"] = {"class_type": "LoraLoader", "inputs": {"model": ["1l2", 0], "clip": ["1l2", 1],
