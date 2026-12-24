@@ -224,13 +224,10 @@ def wf_3stage(prompt_info, input_name, seed, sim=None):
         "5d": {"class_type": "EmptyLatentImage", "inputs": {"width": width, "height": height, "batch_size": 1}},
         "10a": {"class_type": "KSampler", "inputs": {"seed": seed, "steps": 30, "cfg": 6.0, "sampler_name": "dpmpp_2m", "scheduler": "normal", "denoise": dn1, "model": ["9", 0], "positive": ["7", 0], "negative": ["8", 0], "latent_image": ["5d", 0]}},
         "11a": {"class_type": "VAEDecode", "inputs": {"samples": ["10a", 0], "vae": ["1", 2]}},
-        # ★ 2단계 성인 LoRA 체인 (2026-12-24): 2단계도 pguy/segg 적용 — no-LoRA 재생성이 삽입 표현을 지우던 문제 수정
-        "2l": {"class_type": "LoraLoader", "inputs": {"model": ["2", 0], "clip": ["2", 1], "lora_name": "pguy.safetensors", "strength_model": lora_pguy, "strength_clip": lora_pguy}},
-        "2l2": {"class_type": "LoraLoader", "inputs": {"model": ["2l", 0], "clip": ["2l", 1], "lora_name": "segg_gesture_v2.safetensors", "strength_model": lora_segg, "strength_clip": lora_segg}},
-        "7b": {"class_type": "CLIPTextEncode", "inputs": {"text": pos, "clip": ["2l2", 1]}},
-        "8b": {"class_type": "CLIPTextEncode", "inputs": {"text": neg, "clip": ["2l2", 1]}},
+        "7b": {"class_type": "CLIPTextEncode", "inputs": {"text": pos, "clip": ["2", 1]}},
+        "8b": {"class_type": "CLIPTextEncode", "inputs": {"text": neg, "clip": ["2", 1]}},
         "5e": {"class_type": "VAEEncode", "inputs": {"pixels": ["11a", 0], "vae": ["2", 2]}},
-        "10b": {"class_type": "KSampler", "inputs": {"seed": seed + 1, "steps": steps, "cfg": 8.0, "sampler_name": "dpmpp_2m", "scheduler": "normal", "denoise": dn2, "model": ["2l2", 0], "positive": ["7b", 0], "negative": ["8b", 0], "latent_image": ["5e", 0]}},
+        "10b": {"class_type": "KSampler", "inputs": {"seed": seed + 1, "steps": steps, "cfg": 8.0, "sampler_name": "dpmpp_2m", "scheduler": "normal", "denoise": dn2, "model": ["2", 0], "positive": ["7b", 0], "negative": ["8b", 0], "latent_image": ["5e", 0]}},
         "11b": {"class_type": "VAEDecode", "inputs": {"samples": ["10b", 0], "vae": ["2", 2]}},
         # ★ ReActor FaceSwap — 노드 14(SaveImage)의 입력이 ["13",0] 그대로 faceid 경로를 이룬다
         "13": {"class_type": "ReActorFaceSwap", "inputs": {"enabled": True, "input_image": ["11b", 0], "source_image": ["5", 0], "swap_model": "inswapper_128.onnx", "facedetection": "retinaface_resnet50", "face_restore_model": "GFPGANv1.4.pth", "visibility": rs_vis, "console_log_level": 1, "input_faces_index": "0", "source_faces_index": "0", "detect_gender_input": "no", "detect_gender_source": "no", "codeformer_weight": 0.5, "face_restore_visibility": 1.0}},
